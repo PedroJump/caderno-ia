@@ -1,0 +1,1 @@
+O Caderno ajuda a organizar os estudos e registrar anotações.
