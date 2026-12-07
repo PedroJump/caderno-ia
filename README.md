@@ -1,0 +1,1 @@
+A busca do Caderno encontra anotações por texto ou tag.
