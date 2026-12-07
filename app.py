@@ -1,12 +1,13 @@
 """Caderno de Estudos com IA, versão 0.2: anotações salvas em JSON."""
+
 import os
 import sys
-from datetime import datetime
 from pathlib import Path
 
 from dotenv import load_dotenv
 
-from armazenamento import ArquivoCorrompidoError, carregar, salvar
+from caderno.armazenamento import ArquivoCorrompidoError, carregar, salvar
+from caderno.notas import adicionar, buscar, remover
 
 PASTA_DO_APP = Path(__file__).parent
 load_dotenv(PASTA_DO_APP / ".env")
@@ -24,35 +25,6 @@ def mostrar_menu():
     print("0. Sair")
 
 
-def proximo_id(notas):
-    maior = 0
-    for nota in notas:
-        if nota["id"] > maior:
-            maior = nota["id"]
-    return maior + 1
-
-
-def nova_anotacao(notas, texto, tags_digitadas):
-    """Cria a anotação (um dicionário), põe na lista e devolve. None se vazia."""
-    texto = texto.strip()
-    if not texto:
-        print("Anotação vazia não foi salva.")
-        return None
-    tags = set()  # conjunto: tags repetidas viram uma só
-    for parte in tags_digitadas.split(","):
-        parte = parte.strip().lower()
-        if parte:
-            tags.add(parte)
-    nota = {
-        "id": proximo_id(notas),
-        "texto": texto,
-        "tags": sorted(tags),  # JSON não conhece set: viramos lista ordenada
-        "criada_em": datetime.now().isoformat(timespec="minutes"),
-    }
-    notas.append(nota)
-    return nota
-
-
 def mostrar(nota):
     tags = ", ".join(nota["tags"]) or "sem tags"
     print(f"#{nota['id']} [{nota['criada_em']}] {nota['texto']} ({tags})")
@@ -63,32 +35,6 @@ def listar(notas):
         print("Nenhuma anotação ainda.")
     for nota in notas:
         mostrar(nota)
-
-
-def buscar(notas, termo):
-    termo = termo.strip().lower()
-    if not termo:
-        return []
-    achadas = []
-    for nota in notas:
-        if termo in nota["texto"].lower() or termo in nota["tags"]:
-            achadas.append(nota)
-    return achadas
-
-
-def apagar(notas, id_digitado):
-    """Remove pelo id. Devolve True se apagou."""
-    try:
-        id_procurado = int(id_digitado)
-    except ValueError:
-        print(f"'{id_digitado}' não é um número.")
-        return False
-    for posicao, nota in enumerate(notas):
-        if nota["id"] == id_procurado:
-            notas.pop(posicao)
-            return True
-    print(f"Não existe anotação #{id_procurado}.")
-    return False
 
 
 def main():
@@ -104,7 +50,9 @@ def main():
         mostrar_menu()
         opcao = input("Escolha: ").strip()
         if opcao == "1":
-            nova = nova_anotacao(notas, input("Texto: "), input("Tags (separe com vírgula): "))
+            nova = adicionar(
+                notas, input("Texto: "), input("Tags (separe com vírgula): ")
+            )
             if nova:
                 salvar(ARQUIVO, notas)
                 print(f"Anotação #{nova['id']} salva.")
@@ -120,7 +68,7 @@ def main():
                     mostrar(nota)
                 print(f"{len(achadas)} encontrada(s).")
         elif opcao == "4":
-            if apagar(notas, input("Número (id) da anotação: ")):
+            if remover(notas, input("Número (id) da anotação: ")):
                 salvar(ARQUIVO, notas)
                 print("Apagada.")
         elif opcao == "0":

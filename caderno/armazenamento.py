@@ -1,4 +1,5 @@
 """Ler e gravar as anotações do Caderno num arquivo JSON."""
+
 import json
 
 
