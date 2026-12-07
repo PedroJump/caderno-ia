@@ -67,6 +67,8 @@ def listar(notas):
 
 def buscar(notas, termo):
     termo = termo.strip().lower()
+    if not termo:
+        return []
     achadas = []
     for nota in notas:
         if termo in nota["texto"].lower() or termo in nota["tags"]:
@@ -109,10 +111,14 @@ def main():
         elif opcao == "2":
             listar(notas)
         elif opcao == "3":
-            achadas = buscar(notas, input("Buscar: "))
-            for nota in achadas:
-                mostrar(nota)
-            print(f"{len(achadas)} encontrada(s).")
+            termo = input("Buscar: ")
+            if not termo.strip():
+                print("Digite uma palavra para buscar.")
+            else:
+                achadas = buscar(notas, termo)
+                for nota in achadas:
+                    mostrar(nota)
+                print(f"{len(achadas)} encontrada(s).")
         elif opcao == "4":
             if apagar(notas, input("Número (id) da anotação: ")):
                 salvar(ARQUIVO, notas)
