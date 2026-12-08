@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Protótipo do Caderno</title>
+  </head>
+  <body>
+    <form id="form-nota">
+      <label for="titulo">Título da nota</label>
+      <input id="titulo" required />
+      <button type="submit">Adicionar</button>
+    </form>
+
+    <ul id="lista"></ul>
+
+    <script>
+      const form = document.querySelector("#form-nota")
+      const campo = document.querySelector("#titulo")
+      const lista = document.querySelector("#lista")
+
+      form.addEventListener("submit", (evento) => {
+        evento.preventDefault()
+        const item = document.createElement("li")
+        item.textContent = campo.value
+        lista.append(item)
+        form.reset()
+      })
+    </script>
+  </body>
+</html>

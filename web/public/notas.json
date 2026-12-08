@@ -1,0 +1,17 @@
+[
+  {
+    "id": 1,
+    "titulo": "Status HTTP",
+    "texto": "2xx deu certo, 4xx erro de quem pediu, 5xx erro do servidor."
+  },
+  {
+    "id": 2,
+    "titulo": "Box model",
+    "texto": "Conteúdo, padding, borda e margem, de dentro para fora."
+  },
+  {
+    "id": 3,
+    "titulo": "useEffect",
+    "texto": "Roda depois da renderização."
+  }
+]
