@@ -1,77 +1,90 @@
-from fastapi import FastAPI, HTTPException
-from pathlib import Path
-from caderno.armazenamento import carregar, salvar
-from pydantic import BaseModel, Field
-from caderno.notas import adicionar, remover
+from contextlib import asynccontextmanager
+from typing import Annotated
+from fastapi import FastAPI, Depends, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
+from sqlmodel import Session, select
+from api.db import (
+    Materia, MateriaCriar, Nota, NotaCriar, NotaAtualizar,
+    NotaPublica, criar_tabelas, get_session
+)
 
-app = FastAPI()
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    yield
+
+app = FastAPI(lifespan=lifespan)
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:5173"],
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_origins=['http://localhost:5173'],
+    allow_methods=['*'],
+    allow_headers=['*'],
 )
-ARQUIVO = Path(__file__).resolve().parent.parent / "notas.json"
-class NotaNova(BaseModel):
-    titulo: str = Field(min_length=1, max_length=120)
-    texto: str = Field(min_length=1, max_length=20000)
-    materia: str | None = None
-    tags: list[str] = Field(default_factory=list)
-class NotaEdicao(BaseModel):
-    titulo: str | None = Field(default=None, min_length=1, max_length=120)
-    texto: str | None = None
-    materia: str | None = None
-    tags: list[str] | None = None
 
-@app.get("/saude")
+SessaoDep = Annotated[Session, Depends(get_session)]
+
+@app.get('/saude')
 def status():
-  return {"status": "ok"}
+    return {'status': 'ok'}
 
-@app.get("/notas")
-def listas_notas(materia: str | None = None, limite: int = 50):
-    notas = carregar(ARQUIVO)
-    if materia is not None:
-        notas = [nota for nota in notas if nota.get("materia") == materia]
-    return notas[:limite]
 
-@app.get("/notas/{id}")
-def buscar_nota(id: int):
-  for nota in carregar(ARQUIVO):
-    if nota["id"] == id:
-      return nota
-  raise HTTPException(status_code=404, detail="Nota não encontrada")
-        
-@app.post("/notas", status_code=201)
-def criar_nota(dados: NotaNova):
-    notas = carregar(ARQUIVO)
-    nova = adicionar(notas, dados.texto, ", ".join(dados.tags))
-    if nova is None:
-        raise HTTPException(status_code=422, detail="O texto é obrigatório")
-    nova["titulo"] = dados.titulo
-    nova["materia"] = dados.materia
-    salvar(ARQUIVO, notas)
-    return nova
+@app.post('/materias', status_code=201)
+def criar_materia(dados: MateriaCriar, session: SessaoDep):
+    if session.exec(select(Materia).where(Materia.nome == dados.nome)).first():
+        raise HTTPException(status_code=409, detail='Matéria já existe')
+    materia = Materia.model_validate(dados)
+    session.add(materia)
+    session.commit()
+    session.refresh(materia)
+    return materia
 
-@app.patch("/notas/{id}")
-def editar_nota(id: int, dados: NotaEdicao):
-    notas = carregar(ARQUIVO)
-    for nota in notas:
-        if nota["id"] == id:
-            if dados.texto is not None:
-                nota["texto"] = dados.texto
-            if dados.tags is not None:
-                nota["tags"] = dados.tags
-            if dados.titulo is not None:
-                nota["titulo"] = dados.titulo
-            if dados.materia is not None:
-                nota["materia"] = dados.materia
-            salvar(ARQUIVO, notas)
-            return nota
-    raise HTTPException(status_code=404, detail="Nota não encontrada")
-@app.delete("/notas/{id}", status_code=204)
-def excluir_nota(id: int):
-  notas = carregar(ARQUIVO)
-  if not remover(notas, id):
-    raise HTTPException(status_code=404, detail="Nota não encontrada")
-  salvar(ARQUIVO, notas)
+@app.get('/materias')
+def listar_materias(session: SessaoDep):
+    return list(session.exec(select(Materia).order_by(Materia.nome)).all())
+
+def conferir_materia(session: Session, materia_id: int | None):
+    if materia_id is not None and session.get(Materia, materia_id) is None:
+        raise HTTPException(status_code=422, detail='Matéria não existe')
+
+@app.post('/notas', status_code=201)
+def criar_nota(dados: NotaCriar, session: SessaoDep) -> NotaPublica:
+    conferir_materia(session, dados.materia_id)
+    nota = Nota.model_validate(dados)
+    session.add(nota)
+    session.commit()
+    session.refresh(nota)
+    return nota
+
+@app.get('/notas')
+def listar_notas(session: SessaoDep, materia_id: int | None = None, limite: int = 50) -> list[NotaPublica]:
+    consulta = select(Nota).order_by(Nota.criada_em.desc()).limit(limite)
+    if materia_id is not None:
+        consulta = consulta.where(Nota.materia_id == materia_id)
+    return list(session.exec(consulta).all())
+
+def buscar_ou_404(session: Session, nota_id: int) -> Nota:
+    nota = session.get(Nota, nota_id)
+    if nota is None:
+        raise HTTPException(status_code=404, detail='Nota não encontrada')
+    return nota
+
+
+@app.get('/notas/{nota_id}')
+def obter_nota(nota_id: int, session: SessaoDep) -> NotaPublica:
+    return buscar_ou_404(session, nota_id)
+
+@app.patch('/notas/{nota_id}')
+def editar_nota(nota_id: int, dados: NotaAtualizar, session: SessaoDep) -> NotaPublica:
+    nota = buscar_ou_404(session, nota_id)
+    mudancas = dados.model_dump(exclude_unset=True, exclude_none=True)
+    conferir_materia(session, mudancas.get('materia_id'))
+    nota.sqlmodel_update(mudancas)
+    session.add(nota)
+    session.commit()
+    session.refresh(nota)
+    return nota
+
+@app.delete('/notas/{nota_id}', status_code=204)
+def excluir_nota(nota_id: int, session: SessaoDep):
+    nota = buscar_ou_404(session, nota_id)
+    session.delete(nota)
+    session.commit()

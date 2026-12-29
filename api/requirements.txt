@@ -1,2 +1,6 @@
 fastapi
 uvicorn
+sqlmodel
+python-dotenv
+alembic
+psycopg[binary]

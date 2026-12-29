@@ -1,0 +1,21 @@
+PRAGMA foreign_keys = ON;
+
+CREATE TABLE materia (
+  id INTEGER PRIMARY KEY,
+  nome TEXT NOT NULL UNIQUE 
+);
+
+CREATE TABLE nota (
+  id INTEGER PRIMARY KEY,
+  titulo TEXT NOT NULL,
+  texto TEXT NOT NULL,
+  materia_id INTEGER REFERENCES materia(id),
+  criada_em TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE pergunta(
+  id INTEGER PRIMARY KEY,
+  nota_id INTEGER NOT NULL REFERENCES nota(id) ON DELETE CASCADE,
+  enunciado TEXT NOT NULL,
+  resposta TEXT NOT NULL
+);
