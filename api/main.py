@@ -47,6 +47,8 @@ def conferir_materia(session: Session, materia_id: int | None):
 
 @app.post('/notas', status_code=201)
 def criar_nota(dados: NotaCriar, session: SessaoDep) -> NotaPublica:
+    if not dados.titulo.strip():
+      raise HTTPException(status_code=422, detail='O título é obrigatório')
     conferir_materia(session, dados.materia_id)
     nota = Nota.model_validate(dados)
     session.add(nota)
